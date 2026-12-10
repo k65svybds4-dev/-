@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>모임 영수증 정산기</title>
+<style>
+  :root {
+    --bg: #F3F1EC;
+    --surface: #FFFFFF;
+    --surface-2: #F9F8F5;
+    --border: #E2DFD7;
+    --ink: #1D1D1B;
+    --ink-muted: #6E6B63;
+    --accent: #22543D;
+    --accent-soft: rgba(34, 84, 61, 0.1);
+    --danger: #B83227;
+    --receipt-bg: #FFFDF8;
+    --shadow: 0 2px 12px rgba(29, 29, 27, 0.06);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141413;
+      --surface: #1E1E1C;
+      --surface-2: #262623;
+      --border: #33322E;
+      --ink: #F2EFE9;
+      --ink-muted: #9B978E;
+      --accent: #48BB78;
+      --accent-soft: rgba(72, 187, 120, 0.14);
+      --danger: #F56565;
+      --receipt-bg: #22211E;
+      --shadow: 0 2px 14px rgba(0, 0, 0, 0.4);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom));
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  .header h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mode-tabs {
+    display: inline-flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .mode-tabs button {
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .mode-tabs button.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .reset-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  @media (min-width: 780px) {
+    .grid {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      align-items: start;
+    }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+
+  .card + .card {
+    margin-top: 12px;
+  }
+
+  .sec-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin: 0 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* People chips */
+  .people-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .person-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .person-chip button {
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 2px;
+  }
+
+  .inline-form {
+    display: flex;
+    gap: 6px;
+  }
+
+  input, select {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    min-width: 0;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  .btn {
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 9px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn:active {
+    transform: scale(0.98);
+  }
+
+  .btn.ghost {
+    background: var(--surface-2);
+    color: var(--ink);
+    border: 1px solid var(--border);
+  }
+
+  /* Expense Form */
+  .exp-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .exp-form .full {
+    grid-column: 1 / -1;
+  }
+
+  .split-checks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 0;
+  }
+
+  .split-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .split-pill.checked {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Expense list */
+  .exp-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .exp-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+
+  .exp-info {
+    min-width: 0;
+  }
+
+  .exp-name {
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .exp-meta {
+    font-size: 12px;
+    color: var(--ink-muted);
+    margin-top: 2px;
+  }
+
+  .exp-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .exp-amt {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .del-x {
+    border: 0;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  /* Receipt Panel */
+  .receipt {
+    background: var(--receipt-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 18px;
+    box-shadow: var(--shadow);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rc-head {
+    text-align: center;
+    padding-bottom: 12px;
+    border-bottom: 1.5px dashed var(--border);
+    margin-bottom: 12px;
+  }
+
+  .rc-title {
+    font-size: 16px;
+    font-weight: 800;
+    margin: 0;
+  }
+
+  .rc-date {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    margin-top: 3px;
+  }
+
+  .rc-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 12px;
+    border-bottom: 1.5px dashed var(--border);
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .rc-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .rc-row .mono {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .rc-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 15px;
+    font-weight: 800;
+    margin-bottom: 14px;
+  }
+
+  .rc-total .mono {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 18px;
+    color: var(--accent);
+  }
+
+  .transfers {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+
+  .transfers-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-muted);
+    margin: 0 0 8px;
+  }
+
+  .tx-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13.5px;
+    padding: 4px 0;
+  }
+
+  .tx-row strong {
+    font-family: "JetBrains Mono", monospace;
+    color: var(--accent);
+  }
+
+  .round-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    margin-bottom: 12px;
+  }
+
+  .rc-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .rc-actions .btn {
+    text-align: center;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toast {
+    text-align: center;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+    min-height: 18px;
+    margin-top: 8px;
+  }
+
+  /* Ladder Game */
+  .ladder-wrap {
+    display: none;
+  }
+
+  .ladder-wrap.show {
+    display: block;
+  }
+
+  .grid.hide {
+    display: none;
+  }
+
+  .ladder-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .ladder-outcomes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .ladder-canvas-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 8px;
+    overflow-x: auto;
+    margin-bottom: 12px;
+  }
+
+  .ladder-names, .ladder-targets {
+    display: grid;
+    gap: 4px;
+    min-width: 280px;
+  }
+
+  .ladder-name-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 6px 4px;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ladder-name-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .ladder-target-tag {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 4px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ladder-target-tag.hit {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .ladder-result-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .ladder-res-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .ladder-res-row.winner {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    font-weight: 700;
+  }
+
+  /* Roulette & Pinball */
+  .game-panel {
+    display: none;
+  }
+
+  .game-panel.show {
+    display: block;
+  }
+
+  .wheel-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+  }
+
+  .wheel-pointer {
+    width: 0;
+    height: 0;
+    border-left: 11px solid transparent;
+    border-right: 11px solid transparent;
+    border-top: 18px solid var(--danger);
+    margin-bottom: -8px;
+    z-index: 2;
+  }
+
+  .result-banner {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 800;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .pinball-stage {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pinball-slots {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+  }
+
+  .pinball-slot {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 4px;
+    border-radius: 9px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pinball-slot.hit {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .pinball-roster {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .pinball-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .pinball-chip .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .pinball-chip button {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-weight: 800;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0;
+  }
+
+  .pinball-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .pinball-tools button {
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 5px 8px;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .pinball-tools button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <h1>🧾 모임 영수증 정산기</h1>
+    <div class="header-right">
+      <div class="mode-tabs" role="tablist">
+        <button type="button" id="modeReceipt" class="active" role="tab">영수증</button>
+        <button type="button" id="modeLadder" role="tab">🪜 사다리</button>
+        <button type="button" id="modeRoulette" role="tab">🎡 룰렛</button>
+        <button type="button" id="modePinball" role="tab">📍 핀볼</button>
+      </div>
+      <button type="button" class="reset-btn" id="resetBtn">초기화</button>
+    </div>
+  </header>
+
+  <div class="grid" id="receiptGrid">
+    <div>
+      <section class="card">
+        <div class="sec-title">
+          <span>참여자</span>
+          <span id="peopleCount">3명</span>
+        </div>
+        <div class="people-wrap" id="peopleWrap"></div>
+        <form class="inline-form" id="addPersonForm">
+          <input type="text" id="personInput" placeholder="이름 추가 (예: 민수)" maxlength="12" style="flex:1">
+          <button type="submit" class="btn">추가</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="sec-title">지출 내역 추가</h2>
+        <form class="exp-form" id="addExpForm">
+          <input type="text" id="expTitle" class="full" placeholder="어디서 썼나요? (예: 1차 삼겹살, 2차 카페)" maxlength="30" required>
+          <input type="number" id="expAmount" placeholder="금액 (원)" min="100" step="100" inputmode="numeric" required>
+          <select id="expPayer" aria-label="결제한 사람"></select>
+          <div class="full">
+            <div style="font-size:12px;color:var(--ink-muted);margin-bottom:4px;">함께 나눌 사람</div>
+            <div class="split-checks" id="splitChecks"></div>
+          </div>
+          <button type="submit" class="btn full">내역 추가</button>
+        </form>
+
+        <div class="exp-list" id="expList"></div>
+      </section>
+    </div>
+
+    <div>
+      <section class="receipt">
+        <div class="rc-head">
+          <h2 class="rc-title">RECEIPT · 정산 영수증</h2>
+          <div class="rc-date" id="rcDate"></div>
+        </div>
+
+        <div class="rc-rows" id="rcRows"></div>
+
+        <div class="rc-total">
+          <span>총 지출</span>
+          <span class="mono" id="rcTotal">0원</span>
+        </div>
+
+        <div class="round-opt">
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="roundCheck">
+            <span>100원 단위 깔끔하게 반올림</span>
+          </label>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <input type="text" id="accountInput" placeholder="받을 계좌번호 입력 (선택 · 영수증에 표시)" style="width:100%;font-size:13px;">
+        </div>
+
+        <div class="transfers">
+          <div class="transfers-title">💸 이렇게 보내면 정산 끝</div>
+          <div id="txList"></div>
+        </div>
+
+        <div class="rc-actions">
+          <button type="button" class="btn" id="copyBtn">카톡용 텍스트</button>
+          <a class="btn ghost" id="saveImgBtn" href="#" download="정산영수증.png">영수증 저장</a>
+        </div>
+        <pre id="shareTextBox" style="display:none;margin:10px 0 0;padding:10px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;font-family:inherit;font-size:12.5px;white-space:pre-wrap;user-select:text;-webkit-user-select:text;"></pre>
+        <div class="toast" id="toast"></div>
+      </section>
+
+      <!-- [수익화] 웹 호스팅 배포 시 아래 영역에 Google AdSense / 카카오 애드핏 배너를 삽입할 수 있습니다. -->
+    </div>
+  </div>
+
+  <section class="card ladder-wrap" id="ladderWrap">
+    <div class="sec-title">
+      <span>🪜 사다리타기</span>
+      <span style="font-weight:500;text-transform:none;">줄 사이를 눌러 가로줄 추가·삭제!</span>
+    </div>
+
+    <div class="ladder-controls">
+      <button type="button" class="btn ghost" id="presetOnePay">🍺 1명 몰아내기</button>
+      <button type="button" class="btn ghost" id="presetCoffee">☕ 커피 쏘기</button>
+      <button type="button" class="btn" id="shuffleLadderBtn">새로 그리기</button>
+      <button type="button" class="btn ghost" id="clearLadderBtn">줄 비우기</button>
+      <button type="button" class="btn ghost" id="revealAllBtn">전체 결과 보기</button>
+    </div>
+
+    <div class="ladder-outcomes" id="ladderOutcomes"></div>
+
+    <div class="ladder-canvas-box">
+      <div class="ladder-names" id="ladderNames"></div>
+      <canvas id="ladderCanvas" height="220" style="width:100%;height:220px;display:block;cursor:pointer;touch-action:manipulation;"></canvas>
+      <div class="ladder-targets" id="ladderTargets"></div>
+    </div>
+
+    <div class="ladder-result-list" id="ladderResultList"></div>
+  </section>
+
+  <section class="card game-panel" id="rouletteWrap">
+    <div class="sec-title">
+      <span>🎡 룰렛 돌리기</span>
+      <span style="font-weight:500;text-transform:none;">현재 참여자 기준</span>
+    </div>
+    <div class="wheel-stage">
+      <div class="wheel-pointer"></div>
+      <canvas id="wheelCanvas" width="300" height="300" style="width:280px;height:280px;max-width:100%;"></canvas>
+      <button type="button" class="btn" id="spinBtn" style="width:100%;max-width:280px;">룰렛 돌리기!</button>
+      <div class="result-banner" id="wheelResult">버튼을 눌러 당첨자를 뽑아 보세요</div>
+    </div>
+  </section>
+
+  <section class="card game-panel" id="pinballWrap">
+    <div class="sec-title">
+      <span>📍 핀볼 레이스</span>
+      <span style="font-weight:500;text-transform:none;">가장 늦게 골인하는 구슬이 당첨!</span>
+    </div>
+    <div class="pinball-roster" id="pinballRoster"></div>
+    <div class="pinball-tools" id="pinballTools">
+      <button type="button" data-tool="move" class="active">✋ 이동</button>
+      <button type="button" data-tool="bumper">🔴 범퍼</button>
+      <button type="button" data-tool="spinner">🌀 바람개비</button>
+      <button type="button" data-tool="barL">↙️ 막대</button>
+      <button type="button" data-tool="barR">↘️ 막대</button>
+      <button type="button" data-tool="erase">🗑️ 지우기</button>
+      <button type="button" id="resetObsBtn">기본 복원</button>
+    </div>
+    <div class="ladder-controls">
+      <button type="button" class="btn" id="dropBallBtn" style="flex:1;">구슬 출발!</button>
+    </div>
+    <div class="pinball-stage">
+      <canvas id="pinballCanvas" width="340" height="380" style="width:100%;max-width:440px;height:380px;display:block;touch-action:none;cursor:grab;"></canvas>
+    </div>
+    <div class="result-banner" id="pinballResult" style="margin-top:10px;">보드를 눌러 장애물을 놓고 출발을 눌러 보세요</div>
+    <div class="ladder-result-list" id="pinballRankList"></div>
+  </section>
+</div>
+
+<script>
+(function() {
+  const DEFAULT_PEOPLE = ["나", "친구1", "친구2"];
+  const DEFAULT_ITEMS = [
+    { id: "sample1", title: "1차 저녁", amount: 54000, payer: "나", splitWith: ["나", "친구1", "친구2"] },
+    { id: "sample2", title: "2차 카페", amount: 18000, payer: "친구1", splitWith: ["나", "친구1", "친구2"] }
+  ];
+
+  function loadJSON(key, fallback) {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    try { return JSON.parse(raw); } catch { return fallback; }
+  }
+
+  let people = loadJSON("dutch:people", DEFAULT_PEOPLE.slice());
+  let items = loadJSON("dutch:items", DEFAULT_ITEMS.slice());
+  let account = localStorage.getItem("dutch:account") || "";
+  let round100 = localStorage.getItem("dutch:round") === "1";
+
+  const peopleWrap = document.getElementById("peopleWrap");
+  const peopleCount = document.getElementById("peopleCount");
+  const personInput = document.getElementById("personInput");
+  const expPayer = document.getElementById("expPayer");
+  const splitChecks = document.getElementById("splitChecks");
+  const expList = document.getElementById("expList");
+  const rcDate = document.getElementById("rcDate");
+  const rcRows = document.getElementById("rcRows");
+  const rcTotal = document.getElementById("rcTotal");
+  const txList = document.getElementById("txList");
+  const roundCheck = document.getElementById("roundCheck");
+  const accountInput = document.getElementById("accountInput");
+  const toast = document.getElementById("toast");
+
+  accountInput.value = account;
+  roundCheck.checked = round100;
+
+  const now = new Date();
+  rcDate.textContent = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,"0")}.${String(now.getDate()).padStart(2,"0")}`;
+
+  let selectedSplit = new Set(people);
+
+  function fmt(n) {
+    return Math.round(n).toLocaleString("ko-KR") + "원";
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    setTimeout(() => { if (toast.textContent === msg) toast.textContent = ""; }, 2200);
+  }
+
+  function savePeople() { localStorage.setItem("dutch:people", JSON.stringify(people)); }
+  function saveItems() { localStorage.setItem("dutch:items", JSON.stringify(items)); }
+
+  function renderPeople() {
+    peopleCount.textContent = `${people.length}명`;
+    peopleWrap.innerHTML = "";
+    people.forEach(name => {
+      const chip = document.createElement("span");
+      chip.className = "person-chip";
+      chip.innerHTML = `<span>${name}</span>`;
+      if (people.length > 1) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "×";
+        btn.setAttribute("aria-label", `${name} 삭제`);
+        btn.addEventListener("click", () => {
+          people = people.filter(p => p !== name);
+          selectedSplit.delete(name);
+          items = items.map(it => ({
+            ...it,
+            splitWith: it.splitWith.filter(p => p !== name)
+          })).filter(it => it.payer !== name && it.splitWith.length > 0);
+          savePeople();
+          saveItems();
+          renderAll();
+        });
+        chip.appendChild(btn);
+      }
+      peopleWrap.appendChild(chip);
+    });
+
+    const prevPayer = expPayer.value;
+    expPayer.innerHTML = "";
+    people.forEach(name => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = `${name} 결제`;
+      expPayer.appendChild(opt);
+    });
+    if (people.includes(prevPayer)) expPayer.value = prevPayer;
+
+    splitChecks.innerHTML = "";
+    people.forEach(name => {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "split-pill" + (selectedSplit.has(name) ? " checked" : "");
+      pill.textContent = (selectedSplit.has(name) ? "✓ " : "") + name;
+      pill.addEventListener("click", () => {
+        if (selectedSplit.has(name)) {
+          if (selectedSplit.size > 1) selectedSplit.delete(name);
+        } else {
+          selectedSplit.add(name);
+        }
+        renderPeople();
+      });
+      splitChecks.appendChild(pill);
+    });
+  }
+
+  function renderItems() {
+    expList.innerHTML = "";
+    if (!items.length) {
+      expList.innerHTML = `<div style="text-align:center;color:var(--ink-muted);font-size:13px;padding:12px 0;">아직 추가된 지출이 없어요.</div>`;
+      return;
+    }
+    items.forEach(it => {
+      const row = document.createElement("div");
+      row.className = "exp-item";
+      row.innerHTML = `
+        <div class="exp-info">
+          <div class="exp-name">${it.title}</div>
+          <div class="exp-meta">${it.payer} 결제 · ${it.splitWith.join(", ")}</div>
+        </div>
+        <div class="exp-right">
+          <span class="exp-amt">${fmt(it.amount)}</span>
+          <button type="button" class="del-x" aria-label="삭제">×</button>
+        </div>
+      `;
+      row.querySelector(".del-x").addEventListener("click", () => {
+        items = items.filter(x => x.id !== it.id);
+        saveItems();
+        renderAll();
+      });
+      expList.appendChild(row);
+    });
+  }
+
+  function computeSettlement() {
+    const net = {};
+    people.forEach(p => { net[p] = 0; });
+    let total = 0;
+
+    items.forEach(it => {
+      total += it.amount;
+      if (net[it.payer] !== undefined) net[it.payer] += it.amount;
+      const valid = it.splitWith.filter(p => net[p] !== undefined);
+      if (valid.length) {
+        const share = it.amount / valid.length;
+        valid.forEach(p => { net[p] -= share; });
+      }
+    });
+
+    const debtors = [];
+    const creditors = [];
+    Object.entries(net).forEach(([name, bal]) => {
+      if (bal < -1) debtors.push({ name, amt: -bal });
+      else if (bal > 1) creditors.push({ name, amt: bal });
+    });
+    debtors.sort((a, b) => b.amt - a.amt);
+    creditors.sort((a, b) => b.amt - a.amt);
+
+    const txs = [];
+    let i = 0, j = 0;
+    while (i < debtors.length && j < creditors.length) {
+      const pay = Math.min(debtors[i].amt, creditors[j].amt);
+      let finalPay = round100 ? Math.round(pay / 100) * 100 : Math.round(pay);
+      if (finalPay > 0) {
+        txs.push({ from: debtors[i].name, to: creditors[j].name, amount: finalPay });
+      }
+      debtors[i].amt -= pay;
+      creditors[j].amt -= pay;
+      if (debtors[i].amt <= 1) i++;
+      if (creditors[j].amt <= 1) j++;
+    }
+    return { total, txs };
+  }
+
+  function renderReceipt() {
+    const { total, txs } = computeSettlement();
+    rcRows.innerHTML = "";
+    if (!items.length) {
+      rcRows.innerHTML = `<div style="color:var(--ink-muted);text-align:center;">내역을 추가하면 영수증이 완성돼요.</div>`;
+    } else {
+      items.forEach(it => {
+        const div = document.createElement("div");
+        div.className = "rc-row";
+        div.innerHTML = `<span>${it.title} (${it.payer})</span><span class="mono">${fmt(it.amount)}</span>`;
+        rcRows.appendChild(div);
+      });
+    }
+
+    rcTotal.textContent = fmt(total);
+
+    txList.innerHTML = "";
+    if (!txs.length) {
+      txList.innerHTML = `<div style="font-size:13px;color:var(--ink-muted);">주고받을 금액이 없어요.</div>`;
+    } else {
+      txs.forEach(tx => {
+        const div = document.createElement("div");
+        div.className = "tx-row";
+        div.innerHTML = `<span>${tx.from} → ${tx.to}</span><strong>${fmt(tx.amount)}</strong>`;
+        txList.appendChild(div);
+      });
+    }
+  }
+
+  function renderAll() {
+    renderPeople();
+    renderItems();
+    renderReceipt();
+  }
+
+  document.getElementById("addPersonForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const name = personInput.value.trim();
+    if (!name || people.includes(name)) return;
+    people.push(name);
+    selectedSplit.add(name);
+    personInput.value = "";
+    savePeople();
+    renderAll();
+  });
+
+  document.getElementById("addExpForm").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const title = document.getElementById("expTitle").value.trim();
+    const amount = Number(document.getElementById("expAmount").value);
+    const payer = expPayer.value;
+    if (!title || !amount || amount <= 0) return;
+    items.push({
+      id: "e_" + Date.now(),
+      title,
+      amount,
+      payer,
+      splitWith: Array.from(selectedSplit)
+    });
+    document.getElementById("expTitle").value = "";
+    document.getElementById("expAmount").value = "";
+    saveItems();
+    renderAll();
+  });
+
+  roundCheck.addEventListener("change", () => {
+    round100 = roundCheck.checked;
+    localStorage.setItem("dutch:round", round100 ? "1" : "0");
+    renderReceipt();
+  });
+
+  accountInput.addEventListener("input", () => {
+    account = accountInput.value.trim();
+    localStorage.setItem("dutch:account", account);
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    people = DEFAULT_PEOPLE.slice();
+    items = [];
+    selectedSplit = new Set(people);
+    savePeople();
+    saveItems();
+    renderAll();
+    showToast("새 정산으로 비웠어요");
+  });
+
+  const shareTextBox = document.getElementById("shareTextBox");
+
+  document.getElementById("copyBtn").addEventListener("click", () => {
+    const { total, txs } = computeSettlement();
+    const lines = [
+      `🧾 정산 영수증 (${rcDate.textContent})`,
+      ...items.map(it => `· ${it.title}: ${fmt(it.amount)} (${it.payer})`),
+      `총 ${fmt(total)}`,
+      "",
+      "💸 송금 안내",
+      ...(txs.length ? txs.map(t => `· ${t.from} → ${t.to}: ${fmt(t.amount)}`) : ["· 정산할 금액 없음"])
+    ];
+    if (account) lines.push("", `계좌: ${account}`);
+    const text = lines.join("\n");
+    shareTextBox.textContent = text;
+    shareTextBox.style.display = "block";
+    showToast("아래 텍스트를 길게 눌러 복사하세요!");
+  });
+
+  document.getElementById("saveImgBtn").addEventListener("click", (ev) => {
+    const { total, txs } = computeSettlement();
+    const c = document.createElement("canvas");
+    const w = 640;
+    const h = 240 + items.length * 36 + Math.max(1, txs.length) * 38 + (account ? 44 : 0);
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#FFFDF8";
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#1D1D1B";
+    ctx.font = "bold 24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("RECEIPT · 정산 영수증", w / 2, 52);
+    ctx.fillStyle = "#6E6B63";
+    ctx.font = "16px monospace";
+    ctx.fillText(rcDate.textContent, w / 2, 80);
+
+    let y = 122;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#1D1D1B";
+    ctx.font = "18px sans-serif";
+    items.forEach(it => {
+      ctx.fillText(`${it.title} (${it.payer})`, 40, y);
+      ctx.textAlign = "right";
+      ctx.fillText(fmt(it.amount), w - 40, y);
+      ctx.textAlign = "left";
+      y += 34;
+    });
+
+    y += 10;
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText("총 지출", 40, y);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#22543D";
+    ctx.fillText(fmt(total), w - 40, y);
+    ctx.textAlign = "left";
+
+    y += 46;
+    ctx.fillStyle = "#6E6B63";
+    ctx.font = "bold 16px sans-serif";
+    ctx.fillText("송금 안내", 40, y);
+    y += 30;
+    ctx.fillStyle = "#1D1D1B";
+    ctx.font = "19px sans-serif";
+    (txs.length ? txs : [{ from: "정산할 금액", to: "없음", amount: 0 }]).forEach(t => {
+      ctx.fillText(t.amount ? `${t.from} → ${t.to}` : "정산할 금액 없음", 40, y);
+      if (t.amount) {
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#22543D";
+        ctx.fillText(fmt(t.amount), w - 40, y);
+        ctx.fillStyle = "#1D1D1B";
+        ctx.textAlign = "left";
+      }
+      y += 34;
+    });
+
+    if (account) {
+      y += 10;
+      ctx.fillStyle = "#6E6B63";
+      ctx.font = "16px sans-serif";
+      ctx.fillText(`계좌: ${account}`, 40, y);
+    }
+
+    ev.currentTarget.href = c.toDataURL("image/png");
+  });
+
+  renderAll();
+
+  // --- Ladder Game ---
+  const receiptGrid = document.getElementById("receiptGrid");
+  const ladderWrap = document.getElementById("ladderWrap");
+  const modeReceipt = document.getElementById("modeReceipt");
+  const modeLadder = document.getElementById("modeLadder");
+  const ladderOutcomes = document.getElementById("ladderOutcomes");
+  const ladderNames = document.getElementById("ladderNames");
+  const ladderTargets = document.getElementById("ladderTargets");
+  const ladderCanvas = document.getElementById("ladderCanvas");
+  const ladderResultList = document.getElementById("ladderResultList");
+
+  let outcomes = [];
+  let rungs = []; // rungs[row][col] = true if horizontal bar between col and col+1
+  const ROWS = 9;
+  let activePath = null;
+  let animFrame = null;
+
+  function syncOutcomes() {
+    while (outcomes.length < people.length) {
+      outcomes.push(outcomes.length === 0 ? "당첨!" : "통과");
+    }
+    if (outcomes.length > people.length) {
+      outcomes = outcomes.slice(0, people.length);
+    }
+  }
+
+  function generateRungs() {
+    const n = people.length;
+    rungs = Array.from({ length: ROWS }, () => Array(Math.max(0, n - 1)).fill(false));
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < n - 1; c++) {
+        if (c > 0 && rungs[r][c - 1]) continue;
+        if (Math.random() < 0.45) rungs[r][c] = true;
+      }
+    }
+    activePath = null;
+    ladderResultList.innerHTML = "";
+    renderLadderUI();
+    drawLadder();
+  }
+
+  function traceCol(startCol) {
+    const n = people.length;
+    let col = startCol;
+    const pts = [{ col, row: 0 }];
+    for (let r = 0; r < ROWS; r++) {
+      const yRow = r + 0.5;
+      pts.push({ col, row: yRow });
+      if (col < n - 1 && rungs[r][col]) {
+        col++;
+        pts.push({ col, row: yRow });
+      } else if (col > 0 && rungs[r][col - 1]) {
+        col--;
+        pts.push({ col, row: yRow });
+      }
+    }
+    pts.push({ col, row: ROWS + 0.5 });
+    return { endCol: col, pts };
+  }
+
+  function renderLadderUI() {
+    syncOutcomes();
+    const n = people.length;
+    ladderNames.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    ladderTargets.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+
+    ladderOutcomes.innerHTML = "";
+    outcomes.forEach((val, idx) => {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.value = val;
+      inp.maxLength = 12;
+      inp.placeholder = `결과 ${idx + 1}`;
+      inp.addEventListener("input", () => {
+        outcomes[idx] = inp.value;
+        renderTargets(-1);
+      });
+      ladderOutcomes.appendChild(inp);
+    });
+
+    ladderNames.innerHTML = "";
+    people.forEach((name, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ladder-name-btn" + (activePath && activePath.startCol === idx ? " active" : "");
+      btn.textContent = name;
+      btn.addEventListener("click", () => animatePath(idx));
+      ladderNames.appendChild(btn);
+    });
+
+    renderTargets(activePath ? activePath.endCol : -1);
+  }
+
+  function renderTargets(hitCol) {
+    ladderTargets.innerHTML = "";
+    outcomes.forEach((val, idx) => {
+      const tag = document.createElement("div");
+      tag.className = "ladder-target-tag" + (idx === hitCol ? " hit" : "");
+      tag.textContent = val || `결과 ${idx + 1}`;
+      ladderTargets.appendChild(tag);
+    });
+  }
+
+  function drawLadder(progressPts) {
+    const n = people.length;
+    const rect = ladderCanvas.getBoundingClientRect();
+    const w = Math.max(280, rect.width || 320);
+    const h = 220;
+    const dpr = window.devicePixelRatio || 1;
+    ladderCanvas.width = w * dpr;
+    ladderCanvas.height = h * dpr;
+    const ctx = ladderCanvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const colW = w / n;
+    const xOf = c => colW * c + colW / 2;
+    const yOf = r => 10 + (r / (ROWS + 0.5)) * (h - 20);
+
+    const borderColor = getComputedStyle(document.documentElement).getPropertyValue("--border").trim() || "#ccc";
+    const accentColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#22543D";
+
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = borderColor;
+
+    for (let c = 0; c < n; c++) {
+      ctx.beginPath();
+      ctx.moveTo(xOf(c), yOf(0));
+      ctx.lineTo(xOf(c), yOf(ROWS + 0.5));
+      ctx.stroke();
+    }
+
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < n - 1; c++) {
+        if (rungs[r][c]) {
+          ctx.beginPath();
+          ctx.moveTo(xOf(c), yOf(r + 0.5));
+          ctx.lineTo(xOf(c + 1), yOf(r + 0.5));
+          ctx.stroke();
+        }
+      }
+    }
+
+    if (progressPts && progressPts.length > 1) {
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(xOf(progressPts[0].col), yOf(progressPts[0].row));
+      for (let i = 1; i < progressPts.length; i++) {
+        ctx.lineTo(xOf(progressPts[i].col), yOf(progressPts[i].row));
+      }
+      ctx.stroke();
+    }
+  }
+
+  function animatePath(startCol) {
+    if (animFrame) clearTimeout(animFrame);
+    const { endCol, pts } = traceCol(startCol);
+    activePath = { startCol, endCol };
+    renderLadderUI();
+    renderTargets(-1);
+
+    let step = 1;
+    function tick() {
+      drawLadder(pts.slice(0, step + 1));
+      step++;
+      if (step < pts.length) {
+        animFrame = setTimeout(tick, 55);
+      } else {
+        renderTargets(endCol);
+        const res = outcomes[endCol] || `결과 ${endCol + 1}`;
+        ladderResultList.innerHTML = `<div class="ladder-res-row winner"><span>${people[startCol]}</span><span>→ ${res}</span></div>`;
+      }
+    }
+    tick();
+  }
+
+  document.getElementById("presetOnePay").addEventListener("click", () => {
+    outcomes = people.map((_, i) => i === 0 ? "🍺 오늘 쏘기!" : "통과");
+    generateRungs();
+  });
+
+  document.getElementById("presetCoffee").addEventListener("click", () => {
+    outcomes = people.map((_, i) => i === 0 ? "☕ 커피 쏘기!" : "통과");
+    generateRungs();
+  });
+
+  document.getElementById("shuffleLadderBtn").addEventListener("click", generateRungs);
+
+  document.getElementById("clearLadderBtn").addEventListener("click", () => {
+    const n = people.length;
+    rungs = Array.from({ length: ROWS }, () => Array(Math.max(0, n - 1)).fill(false));
+    activePath = null;
+    ladderResultList.innerHTML = "";
+    renderLadderUI();
+    drawLadder();
+  });
+
+  ladderCanvas.addEventListener("click", (e) => {
+    const n = people.length;
+    if (n < 2) return;
+    const rect = ladderCanvas.getBoundingClientRect();
+    const w = Math.max(280, rect.width || 320);
+    const h = 220;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const colW = w / n;
+    // Find nearest gap between col c and c+1
+    let bestC = -1, minDx = Infinity;
+    for (let c = 0; c < n - 1; c++) {
+      const midX = colW * (c + 1);
+      const dx = Math.abs(x - midX);
+      if (dx < minDx) { minDx = dx; bestC = c; }
+    }
+    if (bestC < 0 || minDx > colW * 0.55) return;
+
+    // Find nearest row r
+    let bestR = -1, minDy = Infinity;
+    for (let r = 0; r < ROWS; r++) {
+      const ry = 10 + ((r + 0.5) / (ROWS + 0.5)) * (h - 20);
+      const dy = Math.abs(y - ry);
+      if (dy < minDy) { minDy = dy; bestR = r; }
+    }
+    if (bestR < 0) return;
+
+    const nextVal = !rungs[bestR][bestC];
+    rungs[bestR][bestC] = nextVal;
+    if (nextVal) {
+      if (bestC > 0) rungs[bestR][bestC - 1] = false;
+      if (bestC < n - 2) rungs[bestR][bestC + 1] = false;
+    }
+    activePath = null;
+    ladderResultList.innerHTML = "";
+    renderLadderUI();
+    drawLadder();
+  });
+
+  document.getElementById("revealAllBtn").addEventListener("click", () => {
+    ladderResultList.innerHTML = "";
+    people.forEach((name, i) => {
+      const { endCol } = traceCol(i);
+      const res = outcomes[endCol] || `결과 ${endCol + 1}`;
+      const row = document.createElement("div");
+      const isHit = res.includes("당첨") || res.includes("쏘기");
+      row.className = "ladder-res-row" + (isHit ? " winner" : "");
+      row.innerHTML = `<span>${name}</span><span>→ ${res}</span>`;
+      ladderResultList.appendChild(row);
+    });
+  });
+
+  const rouletteWrap = document.getElementById("rouletteWrap");
+  const pinballWrap = document.getElementById("pinballWrap");
+  const modeRoulette = document.getElementById("modeRoulette");
+  const modePinball = document.getElementById("modePinball");
+
+  function switchMode(target) {
+    [modeReceipt, modeLadder, modeRoulette, modePinball].forEach(b => b.classList.remove("active"));
+    receiptGrid.classList.add("hide");
+    ladderWrap.classList.remove("show");
+    rouletteWrap.classList.remove("show");
+    pinballWrap.classList.remove("show");
+
+    if (target === "receipt") {
+      modeReceipt.classList.add("active");
+      receiptGrid.classList.remove("hide");
+    } else if (target === "ladder") {
+      modeLadder.classList.add("active");
+      ladderWrap.classList.add("show");
+      if (!rungs.length || rungs[0].length !== Math.max(0, people.length - 1)) {
+        generateRungs();
+      } else {
+        renderLadderUI();
+        drawLadder();
+      }
+    } else if (target === "roulette") {
+      modeRoulette.classList.add("active");
+      rouletteWrap.classList.add("show");
+      drawWheel();
+    } else if (target === "pinball") {
+      modePinball.classList.add("active");
+      pinballWrap.classList.add("show");
+      syncPinballCounts();
+      renderPinballRoster();
+      drawPinballBoard();
+    }
+  }
+
+  modeReceipt.addEventListener("click", () => switchMode("receipt"));
+  modeLadder.addEventListener("click", () => switchMode("ladder"));
+  modeRoulette.addEventListener("click", () => switchMode("roulette"));
+  modePinball.addEventListener("click", () => switchMode("pinball"));
+
+  // --- Roulette ---
+  const wheelCanvas = document.getElementById("wheelCanvas");
+  const wheelResult = document.getElementById("wheelResult");
+  const spinBtn = document.getElementById("spinBtn");
+  const WHEEL_COLORS = ["#22543D", "#C86D51", "#2B6CB0", "#B7791F", "#6B46C1", "#2C7A7B", "#9B2C2C", "#4A5568"];
+  let wheelAngle = 0;
+  let spinning = false;
+
+  function drawWheel() {
+    const n = people.length;
+    const ctx = wheelCanvas.getContext("2d");
+    const cx = 150, cy = 150, r = 138;
+    ctx.clearRect(0, 0, 300, 300);
+    const slice = (Math.PI * 2) / n;
+
+    for (let i = 0; i < n; i++) {
+      const start = wheelAngle + i * slice - Math.PI / 2;
+      const end = start + slice;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, start, end);
+      ctx.closePath();
+      ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + slice / 2);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 15px sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(people[i], r - 18, 5);
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = "#ddd";
+    ctx.stroke();
+  }
+
+  spinBtn.addEventListener("click", () => {
+    if (spinning) return;
+    spinning = true;
+    wheelResult.textContent = "돌아가는 중...";
+    const extra = Math.PI * 2 * (5 + Math.random() * 3) + Math.random() * Math.PI * 2;
+    const startAngle = wheelAngle;
+    const targetAngle = startAngle + extra;
+    const duration = 3200;
+    const t0 = performance.now();
+
+    function frame(now) {
+      const p = Math.min(1, (now - t0) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      wheelAngle = startAngle + (targetAngle - startAngle) * ease;
+      drawWheel();
+      if (p < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        spinning = false;
+        const n = people.length;
+        const slice = (Math.PI * 2) / n;
+        const norm = (((-wheelAngle) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const idx = Math.floor(norm / slice) % n;
+        wheelResult.textContent = `🎉 당첨: ${people[idx]}`;
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+
+  // --- Pinball Race (Obstacles + Custom Placement + Multi-ball, Last to finish wins!) ---
+  const pinballCanvas = document.getElementById("pinballCanvas");
+  const pinballRoster = document.getElementById("pinballRoster");
+  const pinballResult = document.getElementById("pinballResult");
+  const pinballRankList = document.getElementById("pinballRankList");
+  const dropBallBtn = document.getElementById("dropBallBtn");
+  const pinballTools = document.getElementById("pinballTools");
+  const resetObsBtn = document.getElementById("resetObsBtn");
+  let dropping = false;
+  let balls = [];
+  let finishOrder = [];
+  let ballCounts = {};
+  let spinnerAngle = 0;
+  let activeTool = "move";
+  let dragTarget = null; // { type: "bumpers"|"spinners"|"bars", idx, lastX, lastY }
+
+  // Custom obstacles stored in normalized [0..1] x and pixel y so responsive width works cleanly
+  const OBS_KEY = "dutch:pinball_obs";
+  function defaultCustomObs() {
+    return {
+      bumpers: [
+        { rx: 0.50, y: 120, r: 15 },
+        { rx: 0.27, y: 248, r: 14 },
+        { rx: 0.73, y: 248, r: 14 }
+      ],
+      spinners: [
+        { rx: 0.30, y: 185, len: 32, dir: 1 },
+        { rx: 0.70, y: 185, len: 32, dir: -1 }
+      ],
+      bars: [
+        { rx1: 0.03, y1: 282, rx2: 0.36, y2: 314 },
+        { rx1: 0.97, y1: 282, rx2: 0.64, y2: 314 }
+      ]
+    };
+  }
+  let customObs = (() => {
+    try {
+      const raw = localStorage.getItem(OBS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return defaultCustomObs();
+  })();
+
+  function saveObs() {
+    try { localStorage.setItem(OBS_KEY, JSON.stringify(customObs)); } catch {}
+  }
+
+  pinballTools.querySelectorAll("button[data-tool]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeTool = btn.dataset.tool;
+      pinballTools.querySelectorAll("button[data-tool]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+
+  resetObsBtn.addEventListener("click", () => {
+    if (dropping) return;
+    customObs = defaultCustomObs();
+    saveObs();
+    drawPinballBoard();
+  });
+
+  function findNearestObs(x, y, w, maxDist) {
+    let best = { type: null, idx: -1, d: maxDist };
+    customObs.bumpers.forEach((bp, i) => {
+      const d = Math.hypot(x - bp.rx * w, y - bp.y);
+      if (d < best.d) best = { type: "bumpers", idx: i, d };
+    });
+    customObs.spinners.forEach((sp, i) => {
+      const d = Math.hypot(x - sp.rx * w, y - sp.y);
+      if (d < best.d) best = { type: "spinners", idx: i, d };
+    });
+    customObs.bars.forEach((bar, i) => {
+      const cp = closestPointOnSeg(x, y, bar.rx1 * w, bar.y1, bar.rx2 * w, bar.y2);
+      const d = Math.hypot(x - cp.x, y - cp.y);
+      if (d < best.d) best = { type: "bars", idx: i, d };
+    });
+    return best;
+  }
+
+  pinballCanvas.addEventListener("pointerdown", (e) => {
+    if (dropping) return;
+    const rect = pinballCanvas.getBoundingClientRect();
+    const w = Math.max(280, rect.width || 340);
+    const h = 380;
+    const x = Math.max(18, Math.min(w - 18, e.clientX - rect.left));
+    const y = Math.max(36, Math.min(h - 46, e.clientY - rect.top));
+
+    if (activeTool === "erase") {
+      const hit = findNearestObs(x, y, w, 30);
+      if (hit.type) {
+        customObs[hit.type].splice(hit.idx, 1);
+        saveObs();
+        drawPinballBoard();
+      }
+      return;
+    }
+
+    const hit = findNearestObs(x, y, w, 30);
+    if (hit.type) {
+      dragTarget = { type: hit.type, idx: hit.idx, lastX: x, lastY: y, w, h };
+      try { pinballCanvas.setPointerCapture(e.pointerId); } catch {}
+      return;
+    }
+
+    if (activeTool === "move") return;
+
+    const rx = x / w;
+    if (activeTool === "bumper") {
+      customObs.bumpers.push({ rx, y, r: 14 });
+    } else if (activeTool === "spinner") {
+      customObs.spinners.push({ rx, y, len: 30, dir: Math.random() < 0.5 ? 1 : -1 });
+    } else if (activeTool === "barL") {
+      const span = 0.13;
+      customObs.bars.push({ rx1: Math.max(0.02, rx - span), y1: y + 14, rx2: Math.min(0.98, rx + span), y2: y - 14 });
+    } else if (activeTool === "barR") {
+      const span = 0.13;
+      customObs.bars.push({ rx1: Math.max(0.02, rx - span), y1: y - 14, rx2: Math.min(0.98, rx + span), y2: y + 14 });
+    }
+    saveObs();
+    drawPinballBoard();
+  });
+
+  pinballCanvas.addEventListener("pointermove", (e) => {
+    if (!dragTarget || dropping) return;
+    const rect = pinballCanvas.getBoundingClientRect();
+    const w = dragTarget.w;
+    const h = dragTarget.h;
+    const x = Math.max(18, Math.min(w - 18, e.clientX - rect.left));
+    const y = Math.max(36, Math.min(h - 46, e.clientY - rect.top));
+    const dx = x - dragTarget.lastX;
+    const dy = y - dragTarget.lastY;
+    dragTarget.lastX = x;
+    dragTarget.lastY = y;
+
+    const item = customObs[dragTarget.type][dragTarget.idx];
+    if (!item) return;
+
+    if (dragTarget.type === "bars") {
+      item.rx1 = Math.max(0.02, Math.min(0.98, item.rx1 + dx / w));
+      item.rx2 = Math.max(0.02, Math.min(0.98, item.rx2 + dx / w));
+      item.y1 = Math.max(32, Math.min(h - 40, item.y1 + dy));
+      item.y2 = Math.max(32, Math.min(h - 40, item.y2 + dy));
+    } else {
+      item.rx = Math.max(0.05, Math.min(0.95, x / w));
+      item.y = y;
+    }
+    drawPinballBoard();
+  });
+
+  function endDrag() {
+    if (!dragTarget) return;
+    dragTarget = null;
+    saveObs();
+  }
+  pinballCanvas.addEventListener("pointerup", endDrag);
+  pinballCanvas.addEventListener("pointercancel", endDrag);
+
+  function syncPinballCounts() {
+    people.forEach(name => {
+      if (typeof ballCounts[name] !== "number") ballCounts[name] = 1;
+    });
+  }
+
+  function renderPinballRoster() {
+    syncPinballCounts();
+    pinballRoster.innerHTML = "";
+    people.forEach((name, i) => {
+      const chip = document.createElement("div");
+      chip.className = "pinball-chip";
+      const color = WHEEL_COLORS[i % WHEEL_COLORS.length];
+      chip.innerHTML = `<span class="dot" style="background:${color}"></span><span>${name}</span>`;
+      const minus = document.createElement("button");
+      minus.type = "button";
+      minus.textContent = "−";
+      minus.addEventListener("click", () => {
+        if (dropping) return;
+        ballCounts[name] = Math.max(0, (ballCounts[name] || 0) - 1);
+        renderPinballRoster();
+      });
+      const cnt = document.createElement("span");
+      cnt.textContent = `×${ballCounts[name]}`;
+      cnt.style.minWidth = "22px";
+      cnt.style.textAlign = "center";
+      const plus = document.createElement("button");
+      plus.type = "button";
+      plus.textContent = "+";
+      plus.addEventListener("click", () => {
+        if (dropping) return;
+        ballCounts[name] = Math.min(10, (ballCounts[name] || 0) + 1);
+        renderPinballRoster();
+      });
+      chip.append(minus, cnt, plus);
+      pinballRoster.appendChild(chip);
+    });
+  }
+
+  function getObstacles(w, h) {
+    const pins = [];
+    const rows = 5;
+    const cols = 7;
+    for (let r = 0; r < rows; r++) {
+      const y = 44 + r * 30;
+      const offset = (r % 2) * (w / (cols * 2));
+      const count = r % 2 ? cols - 1 : cols;
+      for (let c = 0; c < count; c++) {
+        const x = (w / cols) * (c + 0.5) + offset;
+        pins.push({ x, y, r: 4 });
+      }
+    }
+    const bumpers = customObs.bumpers.map(bp => ({ x: bp.rx * w, y: bp.y, r: bp.r }));
+    const spinners = customObs.spinners.map(sp => ({ x: sp.rx * w, y: sp.y, len: sp.len, dir: sp.dir }));
+    const bars = customObs.bars.map(bar => ({ x1: bar.rx1 * w, y1: bar.y1, x2: bar.rx2 * w, y2: bar.y2 }));
+    return { pins, bumpers, spinners, bars };
+  }
+
+  function closestPointOnSeg(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2)) : 0;
+    return { x: x1 + t * dx, y: y1 + t * dy };
+  }
+
+  function drawPinballBoard() {
+    const rect = pinballCanvas.getBoundingClientRect();
+    const w = Math.max(280, rect.width || 340);
+    const h = 380;
+    const dpr = window.devicePixelRatio || 1;
+    pinballCanvas.width = w * dpr;
+    pinballCanvas.height = h * dpr;
+    const ctx = pinballCanvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const muted = getComputedStyle(document.documentElement).getPropertyValue("--ink-muted").trim() || "#888";
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#22543D";
+    const danger = getComputedStyle(document.documentElement).getPropertyValue("--danger").trim() || "#C53030";
+    const finishY = h - 24;
+
+    const { pins, bumpers, spinners, bars } = getObstacles(w, h);
+
+    // Pins
+    ctx.fillStyle = muted;
+    pins.forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Bumpers
+    bumpers.forEach(bp => {
+      ctx.beginPath();
+      ctx.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2);
+      ctx.fillStyle = danger;
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    });
+
+    // Spinners
+    spinners.forEach(sp => {
+      const a = spinnerAngle * sp.dir;
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(a);
+      ctx.strokeStyle = "#D97706";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-sp.len, 0);
+      ctx.lineTo(sp.len, 0);
+      ctx.moveTo(0, -sp.len);
+      ctx.lineTo(0, sp.len);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Slanted bars
+    ctx.strokeStyle = muted;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    bars.forEach(bar => {
+      ctx.beginPath();
+      ctx.moveTo(bar.x1, bar.y1);
+      ctx.lineTo(bar.x2, bar.y2);
+      ctx.stroke();
+    });
+
+    // Finish line
+    ctx.save();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(8, finishY);
+    ctx.lineTo(w - 8, finishY);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = accent;
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("🏁 골인 지점 (꼴찌 당첨)", w - 10, finishY - 6);
+
+    balls.forEach(b => {
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = b.color;
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "rgba(0,0,0,0.7)";
+      ctx.lineWidth = 3;
+      const label = b.name.slice(0, 4);
+      ctx.strokeText(label, b.x, b.y - b.r - 4);
+      ctx.fillText(label, b.x, b.y - b.r - 4);
+    });
+  }
+
+  function renderPinballRanks() {
+    pinballRankList.innerHTML = "";
+    finishOrder.forEach((entry, idx) => {
+      const isLast = finishOrder.length === balls.length && idx === finishOrder.length - 1;
+      const row = document.createElement("div");
+      row.className = "ladder-res-row" + (isLast ? " winner" : "");
+      row.innerHTML = `<span>${idx + 1}등 도착 · ${entry.name}</span><span>${isLast ? "🎉 당첨!" : "통과"}</span>`;
+      pinballRankList.appendChild(row);
+    });
+  }
+
+  dropBallBtn.addEventListener("click", () => {
+    if (dropping) return;
+    syncPinballCounts();
+    const spawnList = [];
+    people.forEach((name, idx) => {
+      const count = ballCounts[name] || 0;
+      for (let k = 0; k < count; k++) {
+        spawnList.push({ name, color: WHEEL_COLORS[idx % WHEEL_COLORS.length] });
+      }
+    });
+    if (!spawnList.length) {
+      pinballResult.textContent = "최소 1개 이상 구슬을 넣어 주세요!";
+      return;
+    }
+
+    dropping = true;
+    finishOrder = [];
+    pinballRankList.innerHTML = "";
+    pinballResult.textContent = `총 ${spawnList.length}개 구슬 레이스 진행 중...`;
+
+    const rect = pinballCanvas.getBoundingClientRect();
+    const w = Math.max(280, rect.width || 340);
+    const h = 380;
+    const finishY = h - 24;
+    const { pins, bumpers, spinners, bars } = getObstacles(w, h);
+
+    // Shuffle spawn order slightly
+    spawnList.sort(() => Math.random() - 0.5);
+    balls = spawnList.map((item, i) => ({
+      name: item.name,
+      color: item.color,
+      r: 9,
+      x: 24 + ((w - 48) * ((i + 0.5) / spawnList.length)) + (Math.random() - 0.5) * 10,
+      y: 14 + (i % 3) * 10,
+      vx: (Math.random() - 0.5) * 2.4,
+      vy: Math.random() * 0.5,
+      stall: 0,
+      done: false
+    }));
+
+    function collideCircle(b, cx, cy, cr, restitution, boost) {
+      const dx = b.x - cx, dy = b.y - cy;
+      const dist = Math.hypot(dx, dy);
+      const minDist = b.r + cr;
+      if (dist < minDist && dist > 0.001) {
+        const nx = dx / dist, ny = dy / dist;
+        b.x = cx + nx * minDist;
+        b.y = cy + ny * minDist;
+        const dot = b.vx * nx + b.vy * ny;
+        b.vx = (b.vx - 2 * dot * nx) * restitution + nx * boost + (Math.random() - 0.5) * 0.7;
+        b.vy = (b.vy - 2 * dot * ny) * restitution + ny * boost;
+      }
+    }
+
+    function step() {
+      spinnerAngle += 0.045;
+      let activeCount = 0;
+
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.done) continue;
+        activeCount++;
+
+        b.vy += 0.21;
+        b.x += b.vx;
+        b.y += b.vy;
+
+        if (b.x < b.r + 4) { b.x = b.r + 4; b.vx = Math.abs(b.vx) * 0.78; }
+        if (b.x > w - b.r - 4) { b.x = w - b.r - 4; b.vx = -Math.abs(b.vx) * 0.78; }
+
+        pins.forEach(p => collideCircle(b, p.x, p.y, p.r, 0.65, 0));
+        bumpers.forEach(bp => collideCircle(b, bp.x, bp.y, bp.r, 0.85, 2.2));
+
+        // Spinners (two perpendicular bars)
+        spinners.forEach(sp => {
+          const a = spinnerAngle * sp.dir;
+          [0, Math.PI / 2].forEach(offset => {
+            const ang = a + offset;
+            const x1 = sp.x - Math.cos(ang) * sp.len, y1 = sp.y - Math.sin(ang) * sp.len;
+            const x2 = sp.x + Math.cos(ang) * sp.len, y2 = sp.y + Math.sin(ang) * sp.len;
+            const cp = closestPointOnSeg(b.x, b.y, x1, y1, x2, y2);
+            collideCircle(b, cp.x, cp.y, 3, 0.75, 0.9);
+          });
+        });
+
+        // Slanted bars
+        bars.forEach(bar => {
+          const cp = closestPointOnSeg(b.x, b.y, bar.x1, bar.y1, bar.x2, bar.y2);
+          collideCircle(b, cp.x, cp.y, 3.5, 0.65, 0);
+        });
+
+        // Ball-to-ball
+        for (let j = i + 1; j < balls.length; j++) {
+          const b2 = balls[j];
+          if (b2.done) continue;
+          const dx = b2.x - b.x, dy = b2.y - b.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = b.r + b2.r;
+          if (dist < minDist && dist > 0.001) {
+            const nx = dx / dist, ny = dy / dist;
+            const overlap = (minDist - dist) * 0.5;
+            b.x -= nx * overlap; b.y -= ny * overlap;
+            b2.x += nx * overlap; b2.y += ny * overlap;
+            const tvx = b.vx, tvy = b.vy;
+            b.vx = b2.vx * 0.85; b.vy = b2.vy * 0.85;
+            b2.vx = tvx * 0.85; b2.vy = tvy * 0.85;
+          }
+        }
+
+        // Anti-stall nudge
+        if (Math.hypot(b.vx, b.vy) < 0.35) {
+          b.stall++;
+          if (b.stall > 15) {
+            b.vx += (Math.random() - 0.5) * 2.5;
+            b.vy += 1.2;
+            b.stall = 0;
+          }
+        } else {
+          b.stall = 0;
+        }
+
+        if (b.y >= finishY) {
+          b.y = finishY;
+          b.done = true;
+          finishOrder.push({ name: b.name });
+          renderPinballRanks();
+        }
+      }
+
+      drawPinballBoard();
+
+      if (activeCount > 0) {
+        requestAnimationFrame(step);
+      } else {
+        dropping = false;
+        const winner = finishOrder[finishOrder.length - 1];
+        pinballResult.textContent = `🎉 마지막 골인 당첨: ${winner.name}`;
+      }
+    }
+    requestAnimationFrame(step);
+  });
+})();
+</script>
+</body>
+</html>
