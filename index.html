@@ -901,6 +901,7 @@
     </div>
     <div class="ladder-controls">
       <button type="button" class="btn" id="dropBallBtn" style="flex:1;">구슬 출발!</button>
+      <button type="button" class="btn ghost" id="pinballSpeedBtn">⚡ 1×</button>
       <button type="button" class="btn ghost" id="resetPinballGameBtn">🔄 판 초기화</button>
     </div>
     <div class="pinball-stage">
@@ -1641,6 +1642,7 @@
   const clearObsBtn = document.getElementById("clearObsBtn");
   const resetObsBtn = document.getElementById("resetObsBtn");
   const resetPinballGameBtn = document.getElementById("resetPinballGameBtn");
+  const pinballSpeedBtn = document.getElementById("pinballSpeedBtn");
   const obsSizeLabel = document.getElementById("obsSizeLabel");
   const obsSizeSlider = document.getElementById("obsSizeSlider");
   const obsSizeVal = document.getElementById("obsSizeVal");
@@ -1655,6 +1657,13 @@
   let dragTarget = null; // { type: "bumpers"|"spinners"|"bars", idx, lastX, lastY }
   let selectedObs = null; // { type: "bumpers"|"spinners"|"bars", idx }
   let newObsScale = 1.0;
+  let pinballSpeed = 1;
+
+  pinballSpeedBtn.addEventListener("click", () => {
+    pinballSpeed = pinballSpeed === 1 ? 2 : 1;
+    pinballSpeedBtn.textContent = pinballSpeed === 2 ? "⚡ 2×" : "⚡ 1×";
+    pinballSpeedBtn.classList.toggle("active", pinballSpeed === 2);
+  });
 
   // Custom obstacles stored in normalized [0..1] x and pixel y so responsive width works cleanly
   const OBS_KEY = "dutch:pinball_obs";
@@ -2141,6 +2150,8 @@
       vx: (Math.random() - 0.5) * 2.4,
       vy: Math.random() * 0.5,
       stall: 0,
+      lastY: 14,
+      yStuck: 0,
       done: false
     }));
 
@@ -2160,78 +2171,96 @@
 
     function step() {
       if (!dropping) return;
-      spinnerAngle += 0.045;
+      const substeps = pinballSpeed === 2 ? 2 : 1;
       let activeCount = 0;
 
-      for (let i = 0; i < balls.length; i++) {
-        const b = balls[i];
-        if (b.done) continue;
-        activeCount++;
+      for (let sub = 0; sub < substeps; sub++) {
+        spinnerAngle += 0.045;
+        activeCount = 0;
 
-        b.vy += 0.21;
-        b.x += b.vx;
-        b.y += b.vy;
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.done) continue;
+          activeCount++;
 
-        if (b.x < b.r + 4) { b.x = b.r + 4; b.vx = Math.abs(b.vx) * 0.78; }
-        if (b.x > w - b.r - 4) { b.x = w - b.r - 4; b.vx = -Math.abs(b.vx) * 0.78; }
+          b.vy += 0.21;
+          b.x += b.vx;
+          b.y += b.vy;
 
-        pins.forEach(p => collideCircle(b, p.x, p.y, p.r, 0.65, 0));
-        bumpers.forEach(bp => collideCircle(b, bp.x, bp.y, bp.r, 0.85, 2.2));
+          if (b.x < b.r + 4) { b.x = b.r + 4; b.vx = Math.abs(b.vx) * 0.78; }
+          if (b.x > w - b.r - 4) { b.x = w - b.r - 4; b.vx = -Math.abs(b.vx) * 0.78; }
 
-        // Spinners (two perpendicular bars)
-        spinners.forEach(sp => {
-          const a = spinnerAngle * sp.dir;
-          [0, Math.PI / 2].forEach(offset => {
-            const ang = a + offset;
-            const x1 = sp.x - Math.cos(ang) * sp.len, y1 = sp.y - Math.sin(ang) * sp.len;
-            const x2 = sp.x + Math.cos(ang) * sp.len, y2 = sp.y + Math.sin(ang) * sp.len;
-            const cp = closestPointOnSeg(b.x, b.y, x1, y1, x2, y2);
-            collideCircle(b, cp.x, cp.y, 3, 0.75, 0.9);
+          pins.forEach(p => collideCircle(b, p.x, p.y, p.r, 0.65, 0));
+          bumpers.forEach(bp => collideCircle(b, bp.x, bp.y, bp.r, 0.85, 2.2));
+
+          // Spinners (two perpendicular bars)
+          spinners.forEach(sp => {
+            const a = spinnerAngle * sp.dir;
+            [0, Math.PI / 2].forEach(offset => {
+              const ang = a + offset;
+              const x1 = sp.x - Math.cos(ang) * sp.len, y1 = sp.y - Math.sin(ang) * sp.len;
+              const x2 = sp.x + Math.cos(ang) * sp.len, y2 = sp.y + Math.sin(ang) * sp.len;
+              const cp = closestPointOnSeg(b.x, b.y, x1, y1, x2, y2);
+              collideCircle(b, cp.x, cp.y, 3, 0.75, 0.9);
+            });
           });
-        });
 
-        // Slanted bars
-        bars.forEach(bar => {
-          const cp = closestPointOnSeg(b.x, b.y, bar.x1, bar.y1, bar.x2, bar.y2);
-          collideCircle(b, cp.x, cp.y, 3.5, 0.65, 0);
-        });
+          // Slanted bars
+          bars.forEach(bar => {
+            const cp = closestPointOnSeg(b.x, b.y, bar.x1, bar.y1, bar.x2, bar.y2);
+            collideCircle(b, cp.x, cp.y, 3.5, 0.65, 0);
+          });
 
-        // Ball-to-ball
-        for (let j = i + 1; j < balls.length; j++) {
-          const b2 = balls[j];
-          if (b2.done) continue;
-          const dx = b2.x - b.x, dy = b2.y - b.y;
-          const dist = Math.hypot(dx, dy);
-          const minDist = b.r + b2.r;
-          if (dist < minDist && dist > 0.001) {
-            const nx = dx / dist, ny = dy / dist;
-            const overlap = (minDist - dist) * 0.5;
-            b.x -= nx * overlap; b.y -= ny * overlap;
-            b2.x += nx * overlap; b2.y += ny * overlap;
-            const tvx = b.vx, tvy = b.vy;
-            b.vx = b2.vx * 0.85; b.vy = b2.vy * 0.85;
-            b2.vx = tvx * 0.85; b2.vy = tvy * 0.85;
+          // Ball-to-ball
+          for (let j = i + 1; j < balls.length; j++) {
+            const b2 = balls[j];
+            if (b2.done) continue;
+            const dx = b2.x - b.x, dy = b2.y - b.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = b.r + b2.r;
+            if (dist < minDist && dist > 0.001) {
+              const nx = dx / dist, ny = dy / dist;
+              const overlap = (minDist - dist) * 0.5;
+              b.x -= nx * overlap; b.y -= ny * overlap;
+              b2.x += nx * overlap; b2.y += ny * overlap;
+              const tvx = b.vx, tvy = b.vy;
+              b.vx = b2.vx * 0.85; b.vy = b2.vy * 0.85;
+              b2.vx = tvx * 0.85; b2.vy = tvy * 0.85;
+            }
           }
-        }
 
-        // Anti-stall nudge
-        if (Math.hypot(b.vx, b.vy) < 0.35) {
-          b.stall++;
-          if (b.stall > 15) {
-            b.vx += (Math.random() - 0.5) * 2.5;
-            b.vy += 1.2;
+          // Anti-stall nudge + V-trap height-stuck escape
+          if (Math.hypot(b.vx, b.vy) < 0.35) {
+            b.stall++;
+            if (b.stall > 15) {
+              b.vx += (Math.random() - 0.5) * 2.5;
+              b.vy += 1.2;
+              b.stall = 0;
+            }
+          } else {
             b.stall = 0;
           }
-        } else {
-          b.stall = 0;
-        }
 
-        if (b.y >= finishY) {
-          b.y = finishY;
-          b.done = true;
-          finishOrder.push({ name: b.name });
-          renderPinballRanks();
+          if (Math.abs(b.y - b.lastY) < 2.2) {
+            b.yStuck++;
+            if (b.yStuck > 48) {
+              b.vx = (b.x < w * 0.5 ? 1 : -1) * (2.2 + Math.random() * 1.4);
+              b.vy = -2.4;
+              b.yStuck = 0;
+            }
+          } else {
+            b.lastY = b.y;
+            b.yStuck = 0;
+          }
+
+          if (b.y >= finishY) {
+            b.y = finishY;
+            b.done = true;
+            finishOrder.push({ name: b.name });
+            renderPinballRanks();
+          }
         }
+        if (activeCount === 0) break;
       }
 
       drawPinballBoard();
